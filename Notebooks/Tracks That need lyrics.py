@@ -6,7 +6,11 @@
 # MAGIC %md
 # MAGIC First pass through local ipynb:
 # MAGIC - Genre 10 done
-# MAGIC - parquet file for 40 generated 2026-11-30 09:12
+# MAGIC - genre 40 done
+# MAGIC - genre 13 done
+# MAGIC - genre 20 done
+# MAGIC - genre 30-34 in progress
+# MAGIC
 
 # COMMAND ----------
 
@@ -27,7 +31,7 @@ need_lyrics_df = spark.sql("""
 select *
 from ml.library_latest
 where lyrics is null
-    and (genre like '40%')
+    and (genre like '34%')
 order by playcount desc
 --limit 100
 """)
@@ -49,3 +53,12 @@ pq.write_table(pa.Table.from_pylist(rows, schema=schema), tmp_file)
 shutil.move(tmp_file, target_file)  # replaces any existing file
 
 print(f"Wrote {len(rows)} rows to {target_file}")
+
+# COMMAND ----------
+
+# MAGIC %sh
+# MAGIC cd /Workspace/Users/ben@concordbusinessservicesllc.com/MusicLibraryAnalysis
+# MAGIC git add ./Files/needLyrics.parquet
+# MAGIC git commit -m"new needLyrics data file"
+# MAGIC git push
+# MAGIC
