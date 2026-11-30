@@ -9,7 +9,9 @@
 # MAGIC - genre 40 done
 # MAGIC - genre 13 done
 # MAGIC - genre 20 done
-# MAGIC - genre 30-34 in progress
+# MAGIC - genre 30-34 done
+# MAGIC - genre 60 done
+# MAGIC
 # MAGIC
 
 # COMMAND ----------
@@ -31,7 +33,7 @@ need_lyrics_df = spark.sql("""
 select *
 from ml.library_latest
 where lyrics is null
-    and (genre like '34%')
+    and (genre like '60%')
 order by playcount desc
 --limit 100
 """)
