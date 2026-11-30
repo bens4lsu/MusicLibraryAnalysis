@@ -3,6 +3,13 @@
 # [tool.databricks.environment]
 # environment_version = "6"
 # ///
+# MAGIC %md
+# MAGIC First pass through local ipynb:
+# MAGIC - Genre 10 done
+# MAGIC - parquet file for 40 generated 2026-11-30 09:12
+
+# COMMAND ----------
+
 # Write the cell-10 query results (tracks missing lyrics, top 100 by playcount)
 # to a single parquet file: needLyrics.parquet
 #
@@ -20,7 +27,7 @@ need_lyrics_df = spark.sql("""
 select *
 from ml.library_latest
 where lyrics is null
-    and (genre like '10%')
+    and (genre like '40%')
 order by playcount desc
 --limit 100
 """)
