@@ -4,22 +4,26 @@
 # environment_version = "6"
 # ///
 from datetime import datetime
+from pathlib import Path
 
-libDate = input("Enter the library date (YYYY-MM-DD): ")
-dtLibDate = datetime.strptime(libDate, "%Y-%m-%d").date()
+oldp = Path("/Workspace/Users/ben@concordbusinessservicesllc.com/MusicLibraryAnalysis/Files/Library.xml")
+
+#libDate = input("Enter the library date (YYYY-MM-DD): ")
+#dtLibDate = datetime.strptime(libDate, "%Y-%m-%d").date()
+
+dtLibDate = datetime.fromtimestamp(oldp.stat().st_mtime).date()
 strLibDate = dtLibDate.strftime("%Y%m%d")
+
+
+newp = "/Volumes/workspace/default/s3vol/MusicLibrary/FileData/Library_" + strLibDate + ".xml"
+
 print(strLibDate)
-
-
 
 # COMMAND ----------
 
 # DBTITLE 1,Archive library.xml file
 import shutil
 from pathlib import Path
-
-oldp = Path("/Workspace/Users/ben@concordbusinessservicesllc.com/MusicLibraryAnalysis/Files/Library.xml")
-newp = "/Volumes/workspace/default/s3vol/MusicLibrary/FileData/Library_" + strLibDate + ".xml"
 
 shutil.copy(oldp, newp)
 
@@ -244,3 +248,82 @@ new_data = spark.table("workspace.ml.library_latest")
 )
 
 # No need to save again; Delta Lake handles transactional updates in place.
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## Start Playlist Handling
+# MAGIC
+
+# COMMAND ----------
+
+import plistlib
+
+with open(newp, "rb") as f:
+    lib = plistlib.load(f)
+
+tracks = lib["Tracks"]
+playlists = [
+    {
+        "persistentID": p.get("Playlist Persistent ID"),
+        "name": p.get("Name"),
+        "trackPersistentIDs": [
+            tracks[str(item["Track ID"])]["Persistent ID"]
+            for item in p.get("Playlist Items", [])
+            if str(item["Track ID"]) in tracks
+        ],
+    }
+    for p in lib.get("Playlists", [])
+]
+
+display(playlists)
+
+# COMMAND ----------
+
+# DBTITLE 1,insert to workspace.ml.library_playlist_snapshots
+# idempotent reload for this library date (same pattern as the library_snapshots insert above)
+delete_sql = "DELETE FROM workspace.ml.library_playlist_snapshots WHERE library_date = :my_date"
+spark.sql(delete_sql, args={"my_date": dtLibDate})
+
+# snapshot id from the library_snapshots rows inserted above for this date
+snapshot_id = spark.sql(
+    "SELECT MAX(library_snapshot_id) AS snapshot_id FROM workspace.ml.library_snapshots WHERE library_date = :my_date",
+    args={"my_date": dtLibDate},
+).collect()[0]["snapshot_id"]
+
+# skip playlists listed in ml.playlists_to_ignore
+ignored_names = {
+    row["playlist_name"]
+    for row in spark.table("workspace.ml.playlists_to_ignore").collect()
+}
+pl_src = [p for p in playlists if p["name"] not in ignored_names]
+
+# explode each playlist into one row per track in trackPersistentIDs
+pl_rows = [
+    (p["persistentID"], p["name"], tpid)
+    for p in pl_src
+    for tpid in p["trackPersistentIDs"]
+]
+spark.createDataFrame(
+    pl_rows,
+    "playlist_persistent_id STRING, playlist_name STRING, track_persistent_id STRING",
+).createOrReplaceTempView("playlists_tbl")
+
+insert_sql = """
+WITH cteCurrID AS (
+  SELECT MAX(id) AS max_id
+  FROM workspace.ml.library_playlist_snapshots
+)
+
+INSERT INTO workspace.ml.library_playlist_snapshots
+SELECT :snapshot_id
+  , :my_date
+  , IFNULL(cteCurrID.max_id, 0) + ROW_NUMBER() OVER (PARTITION BY 1 ORDER BY 1) AS id
+  , playlist_persistent_id
+  , playlist_name
+  , track_persistent_id
+FROM playlists_tbl
+CROSS JOIN cteCurrID
+"""
+result = spark.sql(insert_sql, args={"snapshot_id": int(snapshot_id), "my_date": dtLibDate})
+print(f"snapshot_id: {snapshot_id} | ignored playlists: {len(playlists) - len(pl_src)} | inserted rows: {result.collect()[0][0]}")
