@@ -25,7 +25,7 @@ join ml.library_playlist_snapshots lps
    and ll.persistent_id = lps.track_persistent_id
 where 1=1
     and (ll.lyrics is null or trim(ll.lyrics) = '') 
-    and lps.playlist_name = '% Highest Rated'
+    and lps.playlist_name = '% Added Past Year'
 
 """)
 
