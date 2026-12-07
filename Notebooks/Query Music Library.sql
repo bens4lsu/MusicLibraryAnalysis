@@ -144,12 +144,12 @@ where checked and lyrics is  null
 
 -- COMMAND ----------
 
-select distinct artist, album, track_name, genre
+select distinct artist, album, track_name, genre, ll.persistent_id
 from ml.library_latest ll
 join ml.library_playlist_snapshots lps on ll.persistent_id = lps.track_persistent_id and ll.library_snapshot_id = lps.library_snapshot_id
 where 1=1
     and ll.lyrics is null
-    --and lps.playlist_name = '% Hot List'
+    and lps.playlist_name = '🎻 Folk/Traditional'
     --and ll.artist like '%Tribe Called Quest%'
     and genre like '40%'
 order by artist, album

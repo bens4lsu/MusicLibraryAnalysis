@@ -25,7 +25,7 @@ where 1=1
     and ll.lyrics is null
     and lps.playlist_name = '🎻 Folk/Traditional'
     --and ll.artist like '%Tribe Called Quest%'
-    and genre like '40%'
+    --and genre like '40%'
 order by artist, album
 
 """
