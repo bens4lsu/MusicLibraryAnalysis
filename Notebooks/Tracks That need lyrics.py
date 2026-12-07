@@ -16,18 +16,21 @@ import shutil
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-need_lyrics_df = spark.sql("""
-                           
-select *
+query = """
+                         
+select distinct artist, album, track_name, genre, ll.persistent_id
 from ml.library_latest ll
-join ml.library_playlist_snapshots lps
-    on ll.library_snapshot_id = lps.library_snapshot_id
-   and ll.persistent_id = lps.track_persistent_id
+join ml.library_playlist_snapshots lps on ll.persistent_id = lps.track_persistent_id and ll.library_snapshot_id = lps.library_snapshot_id
 where 1=1
-    and (ll.lyrics is null or trim(ll.lyrics) = '') 
-    and lps.playlist_name = '% Added Past Year'
+    and ll.lyrics is null
+    --and lps.playlist_name = '% Hot List'
+    --and ll.artist like '%Tribe Called Quest%'
+    and genre like '40%'
+order by artist, album
 
-""")
+"""
+
+need_lyrics_df = spark.sql(query)
 
 target_file = "/Workspace/Users/ben@concordbusinessservicesllc.com/MusicLibraryAnalysis/Files/needLyrics.parquet"
 tmp_file = target_file + ".tmp"
@@ -49,9 +52,22 @@ print(f"Wrote {len(rows)} rows to {target_file}")
 
 # COMMAND ----------
 
-# MAGIC %sh
-# MAGIC cd /Workspace/Users/ben@concordbusinessservicesllc.com/MusicLibraryAnalysis
-# MAGIC git add ./Files/needLyrics.parquet
-# MAGIC git commit -m"new needLyrics data file"
-# MAGIC git push
-# MAGIC
+# DBTITLE 1,Cell 2
+# Commit and push: the message is the fixed text plus two line feeds plus the
+# value of the `query` variable from the cell above. (Shell cells cannot read
+# Python variables, so this cell runs git via subprocess instead of %sh.)
+import subprocess
+
+repo_dir = "/Workspace/Users/ben@concordbusinessservicesllc.com/MusicLibraryAnalysis"
+commit_msg = "new needLyrics data file\n\n" + query
+
+def git(*args):
+    proc = subprocess.run(["git", "-C", repo_dir, *args], capture_output=True, text=True)
+    if (proc.stdout + proc.stderr).strip():
+        print((proc.stdout + proc.stderr).strip())
+    if proc.returncode != 0:
+        raise RuntimeError(f"git {' '.join(args)} exited with code {proc.returncode}")
+
+git("add", "--all")
+git("commit", "-m", commit_msg)
+git("push")
