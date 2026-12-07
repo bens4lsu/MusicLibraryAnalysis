@@ -172,11 +172,16 @@ select * from cte2
 
 -- COMMAND ----------
 
-select playlist_name, playlist_persistent_id, count(*) as C
+select playlist_name, 
+    playlist_persistent_id, 
+    count(1) as num_tracks,
+    sum (case when lyrics is null then 1 end) as num_tracks_with_lyrics,
+    sum (case when lyrics is not null then 1 end) as num_tracks_missing_lyrics
 from  workspace.ml.library_playlist_snapshots lps
+  join workspace.ml.library_latest ll on lps.track_persistent_id = ll.persistent_id and lps.library_snapshot_id = ll.library_snapshot_id
 group by playlist_name, playlist_persistent_id
 with rollup
 having (playlist_name is null or playlist_persistent_id is not null)
-order by C desc
+order by num_tracks_missing_lyrics desc
 
 limit 1000
