@@ -23,7 +23,7 @@ from ml.library_latest ll
 join ml.library_playlist_snapshots lps on ll.persistent_id = lps.track_persistent_id and ll.library_snapshot_id = lps.library_snapshot_id
 where 1=1
     and ll.lyrics is null
-    and lps.playlist_name = '🎻 Folk/Traditional'
+    and lps.playlist_name = '% Highest Rated'
     --and ll.artist like '%Tribe Called Quest%'
     --and genre like '40%'
 order by artist, album

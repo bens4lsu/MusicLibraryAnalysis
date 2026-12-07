@@ -172,16 +172,28 @@ select * from cte2
 
 -- COMMAND ----------
 
-select playlist_name, 
-    playlist_persistent_id, 
-    count(1) as num_tracks,
-    sum (case when lyrics is null then 1 end) as num_tracks_with_lyrics,
-    sum (case when lyrics is not null then 1 end) as num_tracks_missing_lyrics
-from  workspace.ml.library_playlist_snapshots lps
-  join workspace.ml.library_latest ll on lps.track_persistent_id = ll.persistent_id and lps.library_snapshot_id = ll.library_snapshot_id
-group by playlist_name, playlist_persistent_id
-with rollup
-having (playlist_name is null or playlist_persistent_id is not null)
-order by num_tracks_missing_lyrics desc
+
+with cte_main as (
+    select playlist_name, 
+        playlist_persistent_id, 
+        count(1) as num_tracks,
+        sum (case when lyrics is null then 1 else 0 end) as num_tracks_missing_lyrics,
+        sum (case when lyrics is not null then 1 else 0 end) as num_tracks_with_lyrics
+
+    from  workspace.ml.library_playlist_snapshots lps
+    join workspace.ml.library_latest ll 
+        on lps.track_persistent_id = ll.persistent_id and lps.library_snapshot_id = ll.library_snapshot_id
+    where genre not like '80%'
+    group by playlist_name, playlist_persistent_id
+    --with rollup
+    having (playlist_name is null or playlist_persistent_id is not null)
+)
+select cte.*,
+    num_tracks_missing_lyrics / num_tracks * 100 as pct_tracks_missing_lyrics,
+
+    num_tracks_with_lyrics / num_tracks * 100 as pct_tracks_with_lyrics
+
+from cte_main cte
+order by num_tracks desc
 
 limit 1000
