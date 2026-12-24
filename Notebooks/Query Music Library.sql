@@ -184,6 +184,7 @@ with cte_main as (
     join workspace.ml.library_latest ll 
         on lps.track_persistent_id = ll.persistent_id and lps.library_snapshot_id = ll.library_snapshot_id
     where genre not like '80%'
+    --where playlist_name = '% Highest Rated'
     group by playlist_name, playlist_persistent_id
     --with rollup
     having (playlist_name is null or playlist_persistent_id is not null)
@@ -197,3 +198,19 @@ from cte_main cte
 order by num_tracks desc
 
 limit 1000
+
+-- COMMAND ----------
+
+
+select *
+from  workspace.ml.library_playlist_snapshots lps
+join workspace.ml.library_latest ll 
+    on lps.track_persistent_id = ll.persistent_id and lps.library_snapshot_id = ll.library_snapshot_id
+where playlist_name = '% Highest Rated'
+    and lyrics is null
+order by album
+limit 1000
+
+
+-- COMMAND ----------
+
